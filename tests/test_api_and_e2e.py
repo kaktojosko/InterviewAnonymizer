@@ -193,6 +193,7 @@ def test_api_root_and_config():
     assert "cancelBtn" in root_resp.text
     assert "Прервать" in root_resp.text
     assert "deepgram-nova-3" in root_resp.text
+    assert "tinyasr" in root_resp.text
     assert "asrApiKeyInput" in root_resp.text
     assert "postAsrApiKeyInput" in root_resp.text
     assert "appVersionFooter" in root_resp.text
@@ -229,6 +230,7 @@ def test_api_root_and_config():
         "gigaam-v3-ctc",
         "breeze-asr-25",
         "turbo",
+        "tinyasr",
         "deepgram-nova-3",
     ]
     giga_meta = next(m for m in data["asr_models"] if m["id"] == "gigaam-v3")
@@ -244,6 +246,11 @@ def test_api_root_and_config():
     turbo_meta = next(m for m in data["asr_models"] if m["id"] == "turbo")
     assert turbo_meta["engine"] == "faster_whisper"
     assert turbo_meta["supports_cuda"] is True
+    tiny_meta = next(m for m in data["asr_models"] if m["id"] == "tinyasr")
+    assert tiny_meta["engine"] == "tinyasr"
+    assert tiny_meta["supports_cuda"] is False
+    assert tiny_meta["is_cloud"] is False
+    assert tiny_meta["requires_api_key"] is False
     dg_meta = next(m for m in data["asr_models"] if m["id"] == "deepgram-nova-3")
     assert dg_meta["engine"] == "deepgram_cloud"
     assert dg_meta["supports_cuda"] is False

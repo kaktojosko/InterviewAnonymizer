@@ -286,7 +286,7 @@ function isCpuOnlyAsrModel(modelId) {
         if (meta.engine === 'faster_whisper' && serverCt2CudaAvailable === false) return true;
         return false;
     }
-    if (modelId === 'deepgram-nova-3') {
+    if (modelId === 'deepgram-nova-3' || modelId === 'tinyasr') {
         return true;
     }
     if (
@@ -646,6 +646,9 @@ function updateTranscribeHint() {
     } else if (selectedAsrModel === 'breeze-asr-25') {
         transcribeHintText.textContent =
             'MediaTek Breeze-ASR-25: лучшая локальная модель для смешанной RU+EN речи и IT-терминов (gRPC, OAuth 2, Kubernetes), без галлюцинаций Whisper v3 (CPU/GPU).';
+    } else if (selectedAsrModel === 'tinyasr') {
+        transcribeHintText.textContent =
+            'TinyASR (en-ru-uk, ~35 МБ): сверхлёгкая локальная модель на Rust INT4 для CPU с встроенным Silero VAD, пунктуацией и поддержкой RU+EN (выберите «Авто» для смешанной речи).';
     } else if (selectedAsrModel === 'deepgram-nova-3') {
         transcribeHintText.textContent =
             'Deepgram Nova-3 (облачный API): мультиязычное RU/EN распознавание, словарь терминов (keyterms) и встроенная диаризация в облаке. Нужен Deepgram API-ключ.';
@@ -803,6 +806,9 @@ function updatePostAudioSourceHint() {
     } else if (isGiga && hasLatinTerms(postCustomPrompt)) {
         postAudioSourceHint.textContent =
             `${sourceText} Для латинских IT-терминов подойдёт Breeze-ASR-25 или LLM-корректура (при выключенной LLM для GigaAM v3 сработает автозамена).`;
+    } else if (postAsrModel === 'tinyasr') {
+        postAudioSourceHint.textContent =
+            `${sourceText} TinyASR (en-ru-uk, ~35 МБ): быстрое локальное распознавание RU+EN на CPU (Rust INT4 + Silero VAD).`;
     } else if (postAsrModel === 'deepgram-nova-3') {
         postAudioSourceHint.textContent =
             `${sourceText} Deepgram Nova-3 (облачный API): аудиодорожка отправляется в Deepgram с keyterms и нативной диаризацией.`;
@@ -1212,10 +1218,12 @@ async function loadServerConfig() {
                 const fallbackEngine =
                     m.id === 'deepgram-nova-3'
                         ? 'deepgram_cloud'
-                        : (m.id === 'gigaam-v3' || m.id === 'gigaam-v3-ctc')
-                            ? 'onnx_asr'
-                            : 'faster_whisper';
-                const fallbackSupportsCuda = m.id !== 'deepgram-nova-3';
+                        : m.id === 'tinyasr'
+                            ? 'tinyasr'
+                            : (m.id === 'gigaam-v3' || m.id === 'gigaam-v3-ctc')
+                                ? 'onnx_asr'
+                                : 'faster_whisper';
+                const fallbackSupportsCuda = m.id !== 'deepgram-nova-3' && m.id !== 'tinyasr';
                 serverAsrModelsMeta.set(m.id, {
                     engine: m.engine || fallbackEngine,
                     supports_cuda: m.supports_cuda !== undefined ? Boolean(m.supports_cuda) : fallbackSupportsCuda,
