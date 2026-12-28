@@ -3791,5 +3791,102 @@ def test_v521_phonetic_stop_brake_pass0_antipoison_vocative_casing_and_diar_guar
     assert "Отлично" in mid_turns[1].text and "Да, да." not in mid_turns[1].text
 
 
+def test_tinyasr_engine_word_join_language_routing_and_model_manager(tmp_path, monkeypatch):
+    import src.tinyasr_asr as tiny_mod
+    from src.cancellation import CancellationToken, TaskCancelledError
+    from src.config import ASR_MODEL_PROFILES
+    from src.model_manager import ModelManager
+
+    # 1. Language mapping for trilingual en-ru-uk model
+    assert tiny_mod.resolve_tinyasr_languages("ru", ("en", "ru", "uk")) == ["ru"]
+    assert tiny_mod.resolve_tinyasr_languages("en", ("en", "ru", "uk")) == ["en"]
+    assert tiny_mod.resolve_tinyasr_languages("auto", ("en", "ru", "uk")) == ["ru", "en"]
+    assert tiny_mod.resolve_tinyasr_languages("auto", ("ru",)) is None
+
+    # 2. Word(join=True) punctuation & hyphenated tokens glue onto previous TimedUnit cleanly
+    fake_words = [
+        {"text": "Привет", "start": 0.10, "end": 0.42, "join": False},
+        {"text": ",", "start": 0.42, "end": 0.44, "join": True},
+        {"text": "используем", "start": 0.50, "end": 0.95, "join": False},
+        {"text": "Kafka", "start": 1.00, "end": 1.35, "join": False},
+        {"text": ".", "start": 1.35, "end": 1.38, "join": True},
+    ]
+    units = tiny_mod.tinyasr_words_to_timed_units(fake_words)
+    assert len(units) == 3
+    assert units[0].text == " Привет," and abs(units[0].end - 0.44) < 1e-6
+    assert units[1].text == " используем"
+    assert units[2].text == " Kafka." and abs(units[2].end - 1.38) < 1e-6
+
+    # 3. ModelManager validates nested models/*.gz layout for tinyasr profile
+    profile = ASR_MODEL_PROFILES["tinyasr"]
+    nested_dir = tmp_path / "asr" / "tinyasr"
+    (nested_dir / "models").mkdir(parents=True)
+    model_file = nested_dir / "models" / "en-ru-uk.tzf.gz"
+    vad_file = nested_dir / "models" / "silero_vad.onnx.gz"
+    model_file.write_bytes(b"x" * 1024)
+    vad_file.write_bytes(b"y" * 512)
+    assert ModelManager._is_valid_asr_dir(str(nested_dir), {**profile, "min_total_bytes": 1000}) is True
+    assert ModelManager._is_valid_asr_dir(str(nested_dir), {**profile, "min_total_bytes": 5000}) is False
+
+    # 4. Missing tinyasr package raises actionable Russian RuntimeError
+    monkeypatch.setattr(tiny_mod, "_tinyasr_mod", None)
+    tiny_mod._TINYASR_MODEL_CACHE.clear()
+    samples = np.zeros(16000, dtype=np.float32)
+    with pytest.raises(RuntimeError, match="tinyasr"):
+        tiny_mod.transcribe_with_tinyasr(samples, 16000, str(nested_dir))
+
+    # 5. End-to-end dispatch through Transcriber._run_asr_engine with mocked tinyasr.Model
+    recorded = {}
+
+    class _FakeResult:
+        def __init__(self, words, text):
+            self.words = words
+            self.text = text
+
+    class _FakeModel:
+        languages = ("en", "ru", "uk")
+
+        def __init__(self, model_path, *, vad=None, offline=False, threads=1):
+            recorded["init"] = (model_path, vad, offline, threads)
+
+        def transcribe(self, wav_path, *, language=None):
+            assert os.path.isfile(wav_path)
+            recorded["transcribe_lang"] = language
+            return _FakeResult(fake_words, "Привет, используем Kafka.")
+
+    class _FakePkg:
+        Model = _FakeModel
+
+    monkeypatch.setattr(tiny_mod, "_tinyasr_mod", _FakePkg)
+    tiny_mod._TINYASR_MODEL_CACHE.clear()
+    statuses: list[str] = []
+    out_units = Transcriber._run_asr_engine(
+        samples=samples,
+        sample_rate=16000,
+        profile_id="tinyasr",
+        profile=profile,
+        asr_dir=str(nested_dir),
+        diar_segments=None,
+        threads=4,
+        compute_device="cuda",
+        language="auto",
+        custom_prompt="",
+        status_cb=statuses.append,
+        cancel_token=CancellationToken(),
+    )
+    assert [u.text for u in out_units] == [" Привет,", " используем", " Kafka."]
+    assert recorded["init"][2] is True  # offline=True
+    assert recorded["init"][3] == 4
+    assert recorded["transcribe_lang"] == ["ru", "en"]
+    assert any("CPU" in msg for msg in statuses)
+
+    # 6. Cancellation before inference raises TaskCancelledError cleanly
+    cancelled = CancellationToken()
+    cancelled.cancel()
+    with pytest.raises(TaskCancelledError):
+        tiny_mod.transcribe_with_tinyasr(samples, 16000, str(nested_dir), cancel_token=cancelled)
+
+
+
 
 

@@ -55,6 +55,7 @@ from src.config import (
 from src.deepgram_asr import transcribe_with_deepgram_nova3
 from src.llm_postprocessor import polish_turns_with_local_llm
 from src.model_manager import ModelManager
+from src.tinyasr_asr import transcribe_with_tinyasr
 
 
 @dataclass
@@ -4011,6 +4012,22 @@ class Transcriber:
                 cancel_token=cancel_token,
                 language=language,
             )
+        if profile["engine"] == "tinyasr":
+            if req_dev == "cuda" and status_cb:
+                status_cb(
+                    f"Модель {profile['short_name']} работает на CPU (Rust SIMD INT4); "
+                    "для GPU CUDA выберите GigaAM v3 FP32, GigaAM v3 CTC FP32, Breeze-ASR-25 или Whisper Turbo."
+                )
+            return cls._run_tinyasr(
+                samples=samples,
+                sample_rate=sample_rate,
+                model_dir=asr_dir,
+                profile=profile,
+                threads=threads,
+                language=language,
+                status_cb=status_cb,
+                cancel_token=cancel_token,
+            )
         raise ValueError(f"Unsupported engine: {profile['engine']}")
 
     @staticmethod
@@ -4137,6 +4154,30 @@ class Transcriber:
             wf.setsampwidth(2)
             wf.setframerate(int(sample_rate))
             wf.writeframes(pcm_i16.tobytes())
+
+    @classmethod
+    def _run_tinyasr(
+        cls,
+        samples: np.ndarray,
+        sample_rate: int,
+        model_dir: str,
+        profile: dict,
+        threads: int = 4,
+        language: str = DEFAULT_ASR_LANGUAGE,
+        status_cb: Optional[Callable[[str], None]] = None,
+        cancel_token: Optional[CancellationToken] = None,
+    ) -> list[TimedUnit]:
+        return transcribe_with_tinyasr(
+            samples=samples,
+            sample_rate=sample_rate,
+            model_dir=model_dir,
+            model_file=str(profile.get("tinyasr_model_file", "models/en-ru-uk.tzf.gz")),
+            vad_file=str(profile.get("tinyasr_vad_file", "models/silero_vad.onnx.gz")),
+            threads=threads,
+            language=language,
+            status_cb=status_cb,
+            cancel_token=cancel_token,
+        )
 
     @classmethod
     def _run_deepgram_cloud(

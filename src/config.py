@@ -227,6 +227,25 @@ ASR_MODEL_PROFILES = {
         "min_total_bytes": 600_000_000,
         "supports_cuda": True,
     },
+    "tinyasr": {
+        "id": "tinyasr",
+        "label": "TinyASR RU+EN — сверхлёгкая для CPU (35 МБ, Rust INT4, RU+EN)",
+        "short_name": "TinyASR en-ru-uk (INT4 CPU)",
+        "engine": "tinyasr",
+        "repo_id": "TelegramMessenger/TinyASR",
+        "tinyasr_model_file": "models/en-ru-uk.tzf.gz",
+        "tinyasr_vad_file": "models/silero_vad.onnx.gz",
+        "required_files": [
+            "models/en-ru-uk.tzf.gz",
+            "models/silero_vad.onnx.gz",
+        ],
+        "allow_patterns": [
+            "models/en-ru-uk.tzf.gz",
+            "models/silero_vad.onnx.gz",
+        ],
+        "min_total_bytes": 30_000_000,
+        "supports_cuda": False,
+    },
     "deepgram-nova-3": {
         "id": "deepgram-nova-3",
         "label": "Deepgram Nova-3 — облачный API (RU/EN/multi + keyterms + диаризация)",

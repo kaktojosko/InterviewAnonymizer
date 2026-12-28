@@ -8,11 +8,12 @@ Interview Anonymizer — это высокопроизводительный л�
 
 ## ✨ Ключевые особенности
 
-* **Очищенное ядро из 5 лучших ASR-моделей (v5.1)**: В списке оставлены только 5 проверенных лидеров без дублирования и слабых моделей:
+* **Ядро из 6 лучших ASR-моделей**: В списке оставлены проверенные лидеры без дублирования и слабых моделей:
   * **`gigaam-v3`** *(по умолчанию)* — полноточная **Sber GigaAM v3 E2E RNN-T FP32** (892 МБ, `onnx-asr`, GPU CUDA / CPU, до ~60× на GPU) — эталон точности для русской речи;
   * **`gigaam-v3-ctc`** — **Sber GigaAM v3 E2E CTC FP32** (886 МБ, до **240× на GPU**) — сверхбыстрая пакетная транскрибация длинных русских записей;
   * **`breeze-asr-25`** — **MediaTek Breeze-ASR-25** (3.1 ГБ, `faster-whisper` CT2, GPU/CPU) — лучший локальный профиль для смешанной RU+EN IT-речи с латиницей (`gRPC`, `OAuth 2`, `JWT`, `PostgreSQL`, `Camunda`) без галлюцинаций Whisper v3;
   * **`turbo`** — **Whisper Large v3 Turbo** (810 МБ, 99 языков, GPU/CPU) — универсальная лёгкая мультиязычная модель;
+  * **`tinyasr`** — **TinyASR (`en-ru-uk`, Rust INT4)** (~35 МБ на диске, ~46 МБ RAM, CPU SIMD) — сверхлёгкая офлайн-модель со встроенным Silero VAD, пунктуацией, пословными таймкодами и поддержкой RU+EN без GPU (до 40–120× на CPU; в Docker ставится готовым wheel на Python 3.12);
   * **`deepgram-nova-3`** *(опционально, облако)* — прямой клиент официального REST API **Deepgram Nova-3** (`https://api.deepgram.com/v1/listen`, без сторонних SDK) с RU/EN/`multi`, `keyterm`-словарём, сжатием `FLAC` и нативной облачной диаризацией. Deepgram API-ключ хранится только в `sessionStorage` вкладки (или берётся из `DEEPGRAM_API_KEY`), не сохраняется на диск и не попадает в логи.
 * **Опциональное шумоподавление речи GTCRN ONNX (v5.0)**: Встроенный ультралёгкий нейросетевой шумодав `GTCRN` (~535 КБ, `sherpa-onnx`, выключен по умолчанию) очищает шум кулера, трафика и эхо офиса перед подачей в ASR, при этом диаризация `CAM++` всегда получает **оригинальный тембр голоса** для максимальной точности разделения спикеров.
 * **Продвинутый Шаг 4: LLM-корректура v5.2.1 (`deepseek-flash` / Qwen Cloud / локальный Ollama)**: Подключается к **облачному API** (**DeepSeek API** `https://api.deepseek.com/v1`, модель по умолчанию **`deepseek-flash`** с non-thinking режимом и 3-поточной отправкой, / **Qwen Cloud DashScope** `qwen-plus`) **либо к локальному серверу** (**Ollama**, **LM Studio**, **vLLM** — 100% данных на ПК). В **v5.2–v5.2.1** добавлены:
@@ -34,7 +35,7 @@ Interview Anonymizer — это высокопроизводительный л�
 
 ## 🧠 Модели транскрибации и диаризации
 
-4 локальные ASR-модели и диаризация работают **100% офлайн** через легковесные движки `ONNX Runtime` (`onnx-asr`, `sherpa-onnx`) и `CTranslate2` (`faster-whisper`) без тяжёлого PyTorch; дополнительно доступен опциональный облачный профиль **`deepgram-nova-3`**:
+5 локальных ASR-моделей и диаризация работают **100% офлайн** через легковесные движки `ONNX Runtime` (`onnx-asr`, `sherpa-onnx`), `CTranslate2` (`faster-whisper`) и `Rust INT4` (`tinyasr`) без тяжёлого PyTorch; дополнительно доступен опциональный облачный профиль **`deepgram-nova-3`**:
 
 | Профиль (`id`) | Модель | Движок | Ускорение | Языки | Диск | Пик RAM / VRAM | Назначение |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -42,6 +43,7 @@ Interview Anonymizer — это высокопроизводительный л�
 | **`gigaam-v3-ctc`** | `Sber GigaAM v3 E2E CTC (FP32)` | `onnx-asr` | `CPU` / **`GPU CUDA`** | **Русский (RU)** с нативной пунктуацией и «ё» | ~886 МБ | ~1.5 ГБ | Турбо-режим для русского (до **240× на GPU**, часовое интервью за ~15–20 с) |
 | **`breeze-asr-25`** | `MediaTek Breeze-ASR-25` (Whisper v2 base) | `faster-whisper` | `CPU` / **`GPU CUDA`** | **RU + EN code-switching** | ~3.1 ГБ | ~3.2 ГБ | Лучший локальный выбор для смешанной RU+EN IT-речи и латинских терминов без галлюцинаций v3 |
 | **`turbo`** | `Whisper Large v3 Turbo` | `faster-whisper` | `CPU` / **`GPU CUDA`** | **99 языков** | ~810 МБ | ~1.5 ГБ | Универсальная быстрая мультиязычная модель для EN и других языков на CPU и GPU |
+| **`tinyasr`** | `TinyASR en-ru-uk (INT4)` | `tinyasr` (Rust) | **`CPU` (SIMD)** | **RU / EN / RU+EN (`auto`)** | ~35 МБ | ~0.1 ГБ | Сверхлёгкая офлайн-модель для слабых ПК/ноутбуков без GPU (40–120× на CPU, Silero VAD) |
 | **`deepgram-nova-3`** *(облако)* | `Deepgram Nova-3` (REST API) | `deepgram_cloud` | Облако (`api.deepgram.com`) | **RU / EN / multi** + `keyterm` + диаризация | 0 МБ | ~0.1 ГБ | Опциональный облачный API (нужен `DEEPGRAM_API_KEY`; нативная диаризация и точные IT-термины) |
 
 > **Как получить максимальное качество:**
@@ -72,9 +74,9 @@ Interview Anonymizer — это высокопроизводительный л�
 
 ## 🛠 Технологический стек
 
-* **Backend**: Python 3.11+, FastAPI, Uvicorn, `httpx`
+* **Backend**: Python 3.12+, FastAPI, Uvicorn, `httpx`
 * **Computer Vision**: OpenCV (`cv2`), YuNet (ONNX)
-* **Speech Recognition, Denoising & Diarization**: `onnx-asr` (`ONNX Runtime` CPU / `onnxruntime-gpu` CUDA 12.8), `sherpa-onnx` (`GTCRN`, `3D-Speaker CAM++`), прямой `onnxruntime` раннер `pyannote-segmentation-3.0`, `faster-whisper` (`CTranslate2` INT8 / CUDA FP16), `huggingface-hub`, опциональный клиент **Deepgram Nova-3 REST API** (`httpx`)
+* **Speech Recognition, Denoising & Diarization**: `onnx-asr` (`ONNX Runtime` CPU / `onnxruntime-gpu` CUDA 12.8), `sherpa-onnx` (`GTCRN`, `3D-Speaker CAM++`), прямой `onnxruntime` раннер `pyannote-segmentation-3.0`, `faster-whisper` (`CTranslate2` INT8 / CUDA FP16), `tinyasr` (`Rust INT4` CPU), `huggingface-hub`, опциональный клиент **Deepgram Nova-3 REST API** (`httpx`)
 * **Optional LLM Post-Editing**: Любой OpenAI-совместимый API — облачный (**DeepSeek API `deepseek-flash`**, **Qwen Cloud DashScope**) или локальный (**Ollama**, **LM Studio**, **vLLM**: Qwen / DeepSeek)
 * **Video/Audio Manipulation**: FFmpeg, `ffmpeg-python`
 * **Frontend**: HTML5, Vanilla JavaScript, CSS3 (CSS Variables, Claymorphism)
@@ -160,6 +162,9 @@ python main.py -i interview.mp4 --transcribe-only --asr-model deepgram-nova-3 --
 
 # Сверхбыстрый GPU-режим (до 240× на RTX): GigaAM v3 CTC FP32
 python main.py -i recording.m4a --transcribe-only --device cuda --asr-model gigaam-v3-ctc
+
+# Сверхлёгкий CPU-режим без GPU (~35 МБ, RU+EN): TinyASR INT4
+python main.py -i recording.m4a --transcribe-only --asr-model tinyasr --language auto
 
 # Мультиязычное / английское интервью (Whisper Turbo, 99 языков)
 python main.py -i english_interview.mp4 --transcribe-only --device cuda --asr-model turbo --language en

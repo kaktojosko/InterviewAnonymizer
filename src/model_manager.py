@@ -50,7 +50,8 @@ class ModelManager:
             return False
 
         for req in profile.get("required_files", []):
-            if not os.path.isfile(os.path.join(model_dir, req)):
+            req_path = os.path.join(model_dir, *req.split("/"))
+            if not os.path.isfile(req_path):
                 return False
 
         if profile.get("engine") == "faster_whisper":
@@ -62,9 +63,12 @@ class ModelManager:
                 return False
 
         total_bytes = 0
-        for entry in os.listdir(model_dir):
-            full = os.path.join(model_dir, entry)
-            if os.path.isfile(full):
+        for root_dir, dirnames, filenames in os.walk(model_dir):
+            dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+            for fname in filenames:
+                if fname.startswith("."):
+                    continue
+                full = os.path.join(root_dir, fname)
                 try:
                     total_bytes += os.path.getsize(full)
                 except OSError:
